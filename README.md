@@ -162,6 +162,53 @@ harbour-cloud-26/
 
 ---
 
+## Async bulk payments on a sharded database
+
+The bulk API takes a batch of payments, stores them, and registers them with the
+payments API in the background, so the client gets an id straight away instead of
+waiting. The payment rows are sharded across more than one Postgres instance.
+
+### How it works
+
+1. `POST /api/v1/bulk-payments` with `{ "storeId": "...", "items": [ ... ] }`
+   stores the request and its payments and returns `202 Accepted` with
+   `{ requestId, status: "PENDING", total }`.
+2. The client polls `GET /api/v1/bulk-payments/{requestId}` for
+   `{ status, total, done, failed }` (`PENDING → PROCESSING → DONE`).
+3. A background worker (`AsyncPaymentWorker`) drains pending payments, posts each
+   to the remote payments API, and updates the request as it goes. Each payment
+   carries a stable `Idempotency-Key`, so a retry after a crash never double-charges.
+
+### Sharding
+
+The `payment` table is split across the Postgres instances listed in
+`shards.urls`. A payment is routed by its loyalty card id
+(`ShardRouter`, FNV-1a hash modulo the shard count), so a card always lands on the
+same shard. Sharding is static — add a Postgres service to `compose.yaml` and a
+URL to `shards.urls` to grow it; there is no resharding. Request metadata lives on
+the `shards.meta-index` shard.
+
+Relevant config (`application.properties`):
+
+```properties
+shards.urls[0]=jdbc:postgresql://localhost:5432/payments
+shards.urls[1]=jdbc:postgresql://localhost:5433/payments
+shards.meta-index=0
+remote.base-url=http://localhost:8080
+```
+
+### Run it
+
+```bash
+./gradlew bootRun            # starts the app + 2 Postgres shards via Docker Compose
+scripts/demo-bulk.sh         # submits a batch, polls to DONE, shows rows per shard
+```
+
+Tests run against embedded H2 (one database per shard), so `./gradlew test` needs
+no Docker.
+
+---
+
 ## Course context
 
 This repository is the practical companion to the **Distributed Systems & Cloud** lecture series. The storage layer is intentionally in-memory (a `ConcurrentHashMap`) — later modules swap it for a real database, add messaging via Kafka, and deploy to AWS. Each change targets a single distributed-systems concept so students can study it in isolation.
