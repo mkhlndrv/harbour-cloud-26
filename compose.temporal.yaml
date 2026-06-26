@@ -1,0 +1,37 @@
+# Local Temporal cluster for the HW4 order-ahead workflow.
+#   docker compose -f compose.temporal.yaml up
+# Server on 127.0.0.1:7233, Web UI on http://localhost:8233.
+#
+# Simpler alternative (single binary, no Docker): `temporal server start-dev`.
+# Image tags are pinned for reproducibility — bump them if needed.
+services:
+  postgresql:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+    ports:
+      - "5433:5432"
+
+  temporal:
+    image: temporalio/auto-setup:1.25.2
+    depends_on:
+      - postgresql
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      POSTGRES_SEEDS: postgresql
+    ports:
+      - "7233:7233"   # gRPC — the worker and CLI connect here
+
+  temporal-ui:
+    image: temporalio/ui:2.34.0
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:8233
+    ports:
+      - "8233:8080"   # Web UI — http://localhost:8233

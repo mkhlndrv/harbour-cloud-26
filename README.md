@@ -162,6 +162,12 @@ harbour-cloud-26/
 
 ---
 
+## HW4 — order-ahead fulfillment workflow
+
+A durable [Temporal](https://temporal.io) workflow orchestrates a full StarHarbour order — payment through this Payments API, inventory, a human barista (signals), timers, and compensation — and survives worker crashes and restarts. See [`docs/order-workflow/`](docs/order-workflow/README.md) for the design, state diagram, and run instructions. The required failure scenarios (F1–F6) run as fast, deterministic tests with `./gradlew test`.
+
+---
+
 ## Course context
 
 This repository is the practical companion to the **Distributed Systems & Cloud** lecture series. The storage layer is intentionally in-memory (a `ConcurrentHashMap`) — later modules swap it for a real database, add messaging via Kafka, and deploy to AWS. Each change targets a single distributed-systems concept so students can study it in isolation.
